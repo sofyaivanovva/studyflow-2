@@ -1,0 +1,17 @@
+name: studyflow
+version: "1.0.0"
+schema: v1
+
+# После подключения провайдера замени models: [] на блок ниже.
+# Заполни provider и model отдельно для каждой записи. Ключ задай локально,
+# если он требуется выбранному провайдеру.
+models: []
+# models:
+#   - name: StudyFlow Chat and Edit
+#     provider: ""
+#     model: ""
+#     roles: [chat, edit, apply]
+#   - name: StudyFlow Autocomplete
+#     provider: ""
+#     model: ""
+#     roles: [autocomplete]
