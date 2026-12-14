@@ -1,0 +1,43 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "{env:STUDYFLOW_OPENCODE_MODEL}",
+  "small_model": "{env:STUDYFLOW_OPENCODE_SMALL_MODEL}",
+  "instructions": [
+    "docs/development-standards.md",
+    ".continue/rules/python-style.md"
+  ],
+  "permission": {
+    "edit": "ask",
+    "bash": {
+      "*": "ask",
+      "git status": "allow",
+      "git status *": "allow",
+      "git diff": "allow",
+      "git diff *": "allow",
+      "git log": "allow",
+      "git log *": "allow",
+      "pytest": "allow",
+      "pytest *": "allow",
+      "ruff": "allow",
+      "ruff *": "allow",
+      "npm test": "allow",
+      "npm test *": "allow",
+      "rm -rf": "deny",
+      "rm -rf *": "deny"
+    },
+    "external_directory": "deny",
+    "webfetch": "allow"
+  },
+  "formatter": true,
+  "lsp": true,
+  "agent": {
+    "plan": { "temperature": 0.1 },
+    "build": { "temperature": 0.2 }
+  },
+  "command": {
+    "test": {
+      "description": "Запустить тесты и разобрать падения",
+      "template": "Результат pytest -q:\n\n!`pytest -q`\n\nСообщи результат прогона. Для каждого упавшего теста объясни причину и предложи минимальное исправление. Оставь файлы без изменений."
+    }
+  }
+}
