@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "studyflow"
+version = "0.1.0"
+description = "Учебный трекер дедлайнов"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi==0.139.2",
+    "pydantic==2.14.4",
+    "python-dotenv==1.2.4",
+    "sqlalchemy==2.0.58",
+    "uvicorn==0.54.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "httpx2==2.18.1",
+    "pytest==9.2.0",
+    "ruff==0.17.5",
+]
+
+[tool.setuptools.packages.find]
+include = ["backend", "backend.*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
