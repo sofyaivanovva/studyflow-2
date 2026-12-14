@@ -1,0 +1,56 @@
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict
+from starlette.exceptions import HTTPException
+
+from backend.services.tasks import CourseNotFoundError
+
+
+class ErrorResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    detail: str
+    code: str
+
+
+def error_response(status: int, detail: str, code: str) -> JSONResponse:
+    body = ErrorResponse(detail=detail, code=code)
+    return JSONResponse(status_code=status, content=body.model_dump())
+
+
+async def validation_error(_: Request, exception: RequestValidationError) -> JSONResponse:
+    messages = {
+        ("query", "course_id"): "course_id должен быть положительным целым числом",
+        ("query", "limit"): "limit должен быть целым числом от 1 до 100",
+        ("query", "offset"): "offset должен быть неотрицательным целым числом",
+    }
+    location = tuple(exception.errors()[0]["loc"])
+    detail = messages.get(location, "Некорректные данные запроса")
+    return error_response(422, detail, "VALIDATION_ERROR")
+
+
+async def course_not_found(_: Request, __: CourseNotFoundError) -> JSONResponse:
+    return error_response(404, "Дисциплина не найдена", "COURSE_NOT_FOUND")
+
+
+async def http_error(_: Request, exception: HTTPException) -> JSONResponse:
+    code = {404: "NOT_FOUND", 405: "METHOD_NOT_ALLOWED"}.get(exception.status_code, "HTTP_ERROR")
+    response = error_response(exception.status_code, str(exception.detail), code)
+    if exception.headers:
+        response.headers.update(exception.headers)
+    return response
+
+
+async def internal_error(request: Request, _: Exception) -> JSONResponse:
+    detail = (
+        "Не удалось загрузить задачи" if request.url.path == "/api/tasks" else "Внутренняя ошибка"
+    )
+    return error_response(500, detail, "INTERNAL_ERROR")
+
+
+def register_error_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(RequestValidationError, validation_error)
+    app.add_exception_handler(CourseNotFoundError, course_not_found)
+    app.add_exception_handler(HTTPException, http_error)
+    app.add_exception_handler(Exception, internal_error)

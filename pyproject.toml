@@ -17,6 +17,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+    "httpx==0.28.1",
     "httpx2==2.18.1",
     "pytest==9.2.0",
     "ruff==0.17.5",
@@ -24,9 +25,10 @@ dev = [
 
 [tool.setuptools.packages.find]
 include = ["backend", "backend.*"]
+exclude = ["backend.tests", "backend.tests.*"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "backend/tests"]
 
 [tool.ruff]
 line-length = 100
