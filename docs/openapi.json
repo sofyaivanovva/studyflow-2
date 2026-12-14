@@ -1,0 +1,178 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "StudyFlow API",
+    "version": "0.1.0",
+    "description": "Согласованный контракт StudyFlow. Проверка доступности реализована. Список задач описан для последующей реализации."
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "get_health",
+        "x-fr-id": "FR-001",
+        "summary": "Проверить доступность API",
+        "description": "Возвращает фиксированный статус работающего процесса API.",
+        "responses": {
+          "200": {
+            "description": "Процесс API отвечает.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HealthResponse" },
+                "example": { "status": "ok" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks": {
+      "get": {
+        "operationId": "list_tasks",
+        "x-fr-id": "FR-005",
+        "summary": "Получить страницу учебных задач",
+        "description": "Возвращает задачи по всем дисциплинам или по одной, если передан course_id. Сортирует по дедлайну от раннего к позднему, затем по id по возрастанию. Задачи без дедлайна идут в конце по id по возрастанию. offset и limit применяются после сортировки. X-Total-Count содержит число совпадений до пагинации. Для дисциплины без задач ответ содержит пустой массив и X-Total-Count: 0. Пустая страница за пределами выдачи сохраняет исходный счётчик совпадений.",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "query",
+            "required": false,
+            "description": "Положительный целочисленный ID дисциплины. Если параметр опущен, возвращаются задачи по всем дисциплинам. Пустое значение считается некорректным вводом.",
+            "schema": { "type": "integer", "minimum": 1 },
+            "example": 3
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Максимальное число задач в ответе.",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 },
+            "example": 2
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Число задач, пропускаемых в отсортированном списке.",
+            "schema": { "type": "integer", "minimum": 0, "default": 0 },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Отсортированная страница задач. Пустая выдача представляется пустым массивом.",
+            "headers": {
+              "X-Total-Count": {
+                "description": "Число задач после фильтрации, до применения offset и limit.",
+                "required": true,
+                "schema": { "type": "integer", "minimum": 0 },
+                "examples": {
+                  "filtered": { "value": 7 },
+                  "empty": { "value": 0 }
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Task" } },
+                "examples": {
+                  "filtered": {
+                    "summary": "Дисциплина 3, первая страница с limit=2. Всего семь совпадений",
+                    "value": [
+                      { "id": 2, "course_id": 3, "due_at": "2027-01-10T12:00:00Z" },
+                      { "id": 8, "course_id": 3, "due_at": "2027-01-10T12:00:00Z" }
+                    ]
+                  },
+                  "empty": {
+                    "summary": "Существующая дисциплина без задач",
+                    "value": []
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Дисциплина с переданным положительным course_id отсутствует.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/Error" },
+                    { "properties": { "code": { "const": "COURSE_NOT_FOUND" } } }
+                  ]
+                },
+                "example": { "detail": "Дисциплина не найдена", "code": "COURSE_NOT_FOUND" }
+              }
+            }
+          },
+          "422": {
+            "description": "course_id, limit или offset не соответствует ограничениям.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/Error" },
+                    { "properties": { "code": { "const": "VALIDATION_ERROR" } } }
+                  ]
+                },
+                "example": {
+                  "detail": "course_id должен быть положительным целым числом",
+                  "code": "VALIDATION_ERROR"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Список задач недоступен из-за внутренней ошибки.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/Error" },
+                    { "properties": { "code": { "const": "INTERNAL_ERROR" } } }
+                  ]
+                },
+                "example": { "detail": "Не удалось загрузить задачи", "code": "INTERNAL_ERROR" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "HealthResponse": {
+        "type": "object",
+        "required": ["status"],
+        "additionalProperties": false,
+        "properties": {
+          "status": { "type": "string", "const": "ok" }
+        }
+      },
+      "Task": {
+        "type": "object",
+        "required": ["id", "course_id", "due_at"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "course_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "due_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "Дедлайн в ISO 8601 UTC с суффиксом Z или null, если дедлайна нет."
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["detail", "code"],
+        "additionalProperties": false,
+        "properties": {
+          "detail": { "type": "string" },
+          "code": { "type": "string" }
+        }
+      }
+    }
+  }
+}

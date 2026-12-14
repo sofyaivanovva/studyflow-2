@@ -1,8 +1,29 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
+from sqlalchemy.engine import Engine
 
 from backend.api.router import router
 from backend.database import engine
+from backend.models import Base
 
-app = FastAPI(title="StudyFlow")
-app.state.engine = engine
-app.include_router(router)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    engine = app.state.engine
+    try:
+        Base.metadata.create_all(engine)
+        yield
+    finally:
+        engine.dispose()
+
+
+def create_app(database_engine: Engine) -> FastAPI:
+    app = FastAPI(title="StudyFlow", lifespan=lifespan)
+    app.state.engine = database_engine
+    app.include_router(router)
+    return app
+
+
+app = create_app(engine)
