@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from typing import Annotated
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
@@ -19,6 +20,14 @@ class TaskQuery(BaseModel):
 class TaskResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True, extra="forbid")
 
-    id: Annotated[int, Field(gt=0, json_schema_extra={"format": "int64"})]
-    course_id: Annotated[int, Field(gt=0, json_schema_extra={"format": "int64"})]
-    due_at: AwareDatetime | None
+    id: Annotated[int, Field(ge=1, json_schema_extra={"format": "int64"})]
+    course_id: Annotated[int, Field(ge=1, json_schema_extra={"format": "int64"})]
+    due_at: AwareDatetime | None = Field(
+        description="Дедлайн в ISO 8601 UTC с суффиксом Z или null, если дедлайна нет.",
+        json_schema_extra={"pattern": "Z$"},
+    )
+
+    @field_validator("due_at")
+    @classmethod
+    def normalize_deadline(cls, value: datetime | None) -> datetime | None:
+        return value.astimezone(UTC) if value is not None else None
