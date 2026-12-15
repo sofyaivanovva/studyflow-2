@@ -9,7 +9,6 @@ import { PartialLoadingState } from '../components/PartialLoadingState'
 import { TaskFilters, isValidCourseId } from '../components/TaskFilters'
 import { TaskForm } from '../components/TaskForm'
 import { formatDeadline } from '../components/TaskTable'
-import { ValidationErrorState } from '../components/ValidationErrorState'
 import type { TaskFiltersValue, TaskPage } from '../types/tasks'
 
 const defaults: TaskFiltersValue = { courseId: '', limit: 20, offset: 0 }
@@ -48,6 +47,15 @@ function upcomingDeadlines(page: TaskPage | undefined) {
   return page?.tasks.filter((task) => task.due_at !== null).slice(0, 3) ?? []
 }
 
+async function loadTaskPage(filters: TaskFiltersValue, signal: AbortSignal): Promise<TaskPage> {
+  if (filters.courseId && !isValidCourseId(filters.courseId)) {
+    throw new ApiError('Введите положительное целое число.', 422, 'VALIDATION_ERROR', 'course_id')
+  }
+  const courseId = filters.courseId ? BigInt(filters.courseId) : undefined
+  const page = await listTasks({ course_id: courseId, limit: filters.limit, offset: filters.offset }, signal)
+  return { ...page, filters }
+}
+
 export function TasksPage() {
   const [filters, setFilters] = useState(readFilters)
   const [courseId, setCourseId] = useState(filters.courseId)
@@ -66,9 +74,9 @@ export function TasksPage() {
     return () => window.removeEventListener('popstate', restoreFilters)
   }, [])
 
-  const loadTasks = useCallback((signal: AbortSignal) => listTasks(filters, signal), [filters])
+  const loadTasks = useCallback((signal: AbortSignal) => loadTaskPage(filters, signal), [filters])
   const { result, retry } = useRequest(loadTasks)
-  const secondaryLoader = useCallback((signal: AbortSignal) => listTasks({
+  const secondaryLoader = useCallback((signal: AbortSignal) => loadTaskPage({
     courseId: filters.courseId, limit: filters.limit, offset: 0,
   }, signal), [filters.courseId, filters.limit])
   const secondary = useRequest(filters.offset > 0 ? secondaryLoader : null)
@@ -97,13 +105,14 @@ export function TasksPage() {
   }
 
   const apiError = result.status === 'error' && result.error instanceof ApiError ? result.error : null
-  const courseRejected = courseId === filters.courseId && (
-    apiError?.code === 'COURSE_NOT_FOUND' || (apiError?.status === 422 && !isValidCourseId(courseId))
-  )
+  const courseRejected = courseId === filters.courseId && apiError?.field === 'course_id'
   const courseError = invalidCourse
     ? 'Введите положительное целое число.'
     : courseRejected ? apiError?.message : undefined
   const requestInvalid = apiError?.status === 422 || apiError?.code === 'COURSE_NOT_FOUND'
+  const limitError = apiError?.field === 'limit' ? apiError.message : undefined
+  const formError = requestInvalid && apiError?.field !== 'course_id' && !limitError
+    ? apiError?.message : undefined
   const page = result.data
   const canGoBack = filters.offset > 0 && result.status === 'ready'
   const canGoForward = result.status === 'ready' && filters.offset + filters.limit < result.data.total
@@ -119,7 +128,9 @@ export function TasksPage() {
       <TaskFilters
         courseId={courseId}
         limit={filters.limit}
-        error={courseError}
+        courseError={courseError}
+        limitError={limitError}
+        formError={formError}
         onCourseChange={(value) => { setCourseId(value); setInvalidCourse(false) }}
         onApply={apply}
         onReset={() => navigate(defaults)}
@@ -142,7 +153,7 @@ export function TasksPage() {
         ) : <p className="muted">Назначенных сроков нет.</p>)}
         {firstPage.status === 'error' && (
           filters.offset > 0
-            ? <ErrorState message="Не удалось загрузить сроки." onRetry={secondary.retry} />
+            ? <ErrorState message={firstPage.error instanceof ApiError ? firstPage.error.message : 'Не удалось загрузить сроки.'} onRetry={secondary.retry} />
             : <p className="muted">Сроки появятся после загрузки списка.</p>
         )}
       </section>
@@ -155,9 +166,9 @@ export function TasksPage() {
         {result.status === 'loading' && (page?.tasks.length
           ? <PartialLoadingState>Обновляем список…</PartialLoadingState>
           : <LoadingState />)}
-        {result.status === 'error' && (requestInvalid
-          ? !courseError && <ValidationErrorState message={apiError?.message ?? 'Проверьте фильтры.'} />
-          : <ErrorState message="Не удалось загрузить задачи." onRetry={retry} />)}
+        {result.status === 'error' && !requestInvalid && (
+          <ErrorState message={apiError?.message ?? 'Не удалось загрузить задачи.'} onRetry={retry} />
+        )}
         {page && (page.tasks.length > 0
           ? <FilledState tasks={page.tasks} previous={result.status !== 'ready'} />
           : result.status === 'ready' && <EmptyState filtered={Boolean(filters.courseId)} hasResults={page.total > 0} onReset={() => navigate(defaults)} />)}

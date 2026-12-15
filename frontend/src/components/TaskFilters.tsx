@@ -4,7 +4,9 @@ import { ValidationErrorState } from './ValidationErrorState'
 interface TaskFiltersProps {
   courseId: string
   limit: number
-  error?: string
+  courseError?: string
+  limitError?: string
+  formError?: string
   onCourseChange: (value: string) => void
   onApply: (limit: number) => void
   onReset: () => void
@@ -14,7 +16,9 @@ export function isValidCourseId(value: string) {
   return /^0*[1-9][0-9]*$/.test(value)
 }
 
-export function TaskFilters({ courseId, limit, error, onCourseChange, onApply, onReset }: TaskFiltersProps) {
+export function TaskFilters({
+  courseId, limit, courseError, limitError, formError, onCourseChange, onApply, onReset,
+}: TaskFiltersProps) {
   const limits = Array.from(new Set([10, 20, 50, 100, limit])).sort((first, second) => first - second)
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -33,17 +37,25 @@ export function TaskFilters({ courseId, limit, error, onCourseChange, onApply, o
           placeholder="Все дисциплины"
           value={courseId}
           onChange={(event) => onCourseChange(event.currentTarget.value)}
-          aria-invalid={Boolean(error)}
-          aria-describedby={error ? 'course-filter-error' : undefined}
+          aria-invalid={Boolean(courseError)}
+          aria-describedby={courseError ? 'course-filter-error' : undefined}
         />
-        {error && <ValidationErrorState id="course-filter-error" message={error} />}
+        {courseError && <ValidationErrorState id="course-filter-error" message={courseError} />}
       </div>
       <div className="field filter-limit">
         <label htmlFor="page-limit">На странице</label>
-        <select id="page-limit" value={limit} onChange={(event) => onApply(Number(event.currentTarget.value))}>
+        <select
+          id="page-limit"
+          value={limit}
+          onChange={(event) => onApply(Number(event.currentTarget.value))}
+          aria-invalid={Boolean(limitError)}
+          aria-describedby={limitError ? 'page-limit-error' : undefined}
+        >
           {limits.map((size) => <option key={size} value={size}>{size}</option>)}
         </select>
+        {limitError && <ValidationErrorState id="page-limit-error" message={limitError} />}
       </div>
+      {formError && <div className="filter-form-error"><ValidationErrorState message={formError} /></div>}
       <div className="filter-actions">
         <button className="button button--secondary" type="submit">Применить</button>
         <button className="button button--quiet" type="button" onClick={onReset}>Сбросить</button>

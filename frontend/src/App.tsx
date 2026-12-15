@@ -1,11 +1,13 @@
-import { checkHealth } from './api/client'
+import { ApiError, checkHealth } from './api/client'
 import { useRequest } from './api/useRequest'
 import { PartialLoadingState } from './components/PartialLoadingState'
 import { TasksPage } from './pages/TasksPage'
 
 export function App() {
   const health = useRequest(checkHealth)
-  const available = health.result.status === 'ready' && health.result.data
+  const available = health.result.status === 'ready' && health.result.data.status === 'ok'
+  const unavailable = health.result.status === 'error' && health.result.error instanceof ApiError
+    ? health.result.error.message : 'API недоступен'
 
   return (
     <>
@@ -21,7 +23,7 @@ export function App() {
             ) : (
               <>
                 <span role="status" className={`status-pill ${available ? 'status-pill--available' : 'status-pill--unavailable'}`}>
-                  <span aria-hidden="true" />{available ? 'API доступен' : 'API недоступен'}
+                  <span aria-hidden="true" />{available ? 'API доступен' : unavailable}
                 </span>
                 {!available && <button className="button button--quiet" aria-label="Повторить проверку API" onClick={health.retry}>Повторить</button>}
               </>

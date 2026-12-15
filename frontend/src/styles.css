@@ -142,7 +142,7 @@ h2 { font-size: 1.04rem; line-height: 1.35; letter-spacing: -.015em; }
   border-radius: 8px;
 }
 .field input::placeholder { color: var(--muted); opacity: 1; }
-.field input[aria-invalid='true'] { border-color: var(--danger); }
+.field :is(input, select)[aria-invalid='true'] { border-color: var(--danger); }
 .filter-actions {
   display: flex;
   flex-wrap: wrap;
@@ -150,6 +150,7 @@ h2 { font-size: 1.04rem; line-height: 1.35; letter-spacing: -.015em; }
   align-items: center;
   padding-top: calc(.83rem * 1.5 + 5px);
 }
+.filter-form-error { grid-column: 1 / -1; }
 .button {
   display: inline-flex;
   align-items: center;

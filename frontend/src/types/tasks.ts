@@ -1,8 +1,6 @@
-export interface Task {
-  id: number
-  course_id: number
-  due_at: string | null
-}
+import type { components } from '../api/types'
+
+export type Task = components['schemas']['Task']
 
 export interface TaskFiltersValue {
   courseId: string
