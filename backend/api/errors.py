@@ -1,3 +1,5 @@
+from typing import Generic, TypeVar
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -6,16 +8,18 @@ from starlette.exceptions import HTTPException
 
 from backend.services.tasks import CourseNotFoundError
 
+ErrorCode = TypeVar("ErrorCode", bound=str)
 
-class ErrorResponse(BaseModel):
+
+class ErrorResponse(BaseModel, Generic[ErrorCode]):
     model_config = ConfigDict(extra="forbid")
 
     detail: str
-    code: str
+    code: ErrorCode
 
 
 def error_response(status: int, detail: str, code: str) -> JSONResponse:
-    body = ErrorResponse(detail=detail, code=code)
+    body = ErrorResponse[str](detail=detail, code=code)
     return JSONResponse(status_code=status, content=body.model_dump())
 
 
@@ -25,7 +29,7 @@ async def validation_error(_: Request, exception: RequestValidationError) -> JSO
         ("query", "limit"): "limit должен быть целым числом от 1 до 100",
         ("query", "offset"): "offset должен быть неотрицательным целым числом",
     }
-    location = tuple(exception.errors()[0]["loc"])
+    location = tuple(exception.errors()[0]["loc"][:2])
     detail = messages.get(location, "Некорректные данные запроса")
     return error_response(422, detail, "VALIDATION_ERROR")
 

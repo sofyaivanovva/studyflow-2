@@ -83,6 +83,23 @@ def test_openapi_contract_health(test_engine: Engine) -> None:
     assert response.json() == HEALTH["responses"]["200"]["content"]["application/json"]["example"]
 
 
+def test_fr005_generated_openapi_matches_query_type_and_error_codes(test_engine: Engine) -> None:
+    generated = create_app(test_engine).openapi()
+    operation = generated["paths"]["/api/tasks"]["get"]
+    course = next(param for param in operation["parameters"] if param["name"] == "course_id")
+    expected_course = next(param for param in TASKS["parameters"] if param["name"] == "course_id")
+    assert course["required"] is expected_course["required"]
+    for key, value in expected_course["schema"].items():
+        assert course["schema"][key] == value
+
+    for status in ("404", "422", "500"):
+        response_schema = operation["responses"][status]["content"]["application/json"]["schema"]
+        schema_name = response_schema["$ref"].rsplit("/", 1)[1]
+        code = generated["components"]["schemas"][schema_name]["properties"]["code"]
+        expected_code = TASKS["responses"][status]["content"]["application/json"]["example"]["code"]
+        assert code["const"] == expected_code
+
+
 def test_openapi_example_of_filtered_page(test_engine: Engine) -> None:
     response = get(create_app(test_engine), "/api/tasks?course_id=3&limit=2")
     contract = TASKS["responses"]["200"]

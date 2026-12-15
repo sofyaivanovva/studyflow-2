@@ -49,9 +49,18 @@ def health() -> HealthResponse:
                 },
             },
         },
-        404: {"model": ErrorResponse, "description": "Дисциплина не найдена"},
-        422: {"model": ErrorResponse, "description": "Некорректные параметры запроса"},
-        500: {"model": ErrorResponse, "description": "Не удалось загрузить задачи"},
+        404: {
+            "model": ErrorResponse[Literal["COURSE_NOT_FOUND"]],
+            "description": "Дисциплина не найдена",
+        },
+        422: {
+            "model": ErrorResponse[Literal["VALIDATION_ERROR"]],
+            "description": "Некорректные параметры запроса",
+        },
+        500: {
+            "model": ErrorResponse[Literal["INTERNAL_ERROR"]],
+            "description": "Не удалось загрузить задачи",
+        },
     },
     openapi_extra={"x-fr-id": "FR-005"},
 )

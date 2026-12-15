@@ -2,10 +2,13 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
+from pydantic.json_schema import SkipJsonSchema
 
 
 class TaskQuery(BaseModel):
-    course_id: int | None = Field(default=None, gt=0, description="ID дисциплины")
+    course_id: Annotated[int, Field(ge=1)] | SkipJsonSchema[None] = Field(
+        default=None, description="ID дисциплины"
+    )
     limit: int = Field(default=20, ge=1, le=100, description="Размер страницы")
     offset: int = Field(default=0, ge=0, description="Смещение после сортировки")
 
