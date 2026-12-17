@@ -47,9 +47,8 @@ async def http_error(_: Request, exception: HTTPException) -> JSONResponse:
 
 
 async def internal_error(request: Request, _: Exception) -> JSONResponse:
-    detail = (
-        "Не удалось загрузить задачи" if request.url.path == "/api/tasks" else "Внутренняя ошибка"
-    )
+    operation_id = getattr(request.scope.get("route"), "operation_id", None)
+    detail = "Не удалось загрузить задачи" if operation_id == "list_tasks" else "Внутренняя ошибка"
     return error_response(500, detail, "INTERNAL_ERROR")
 
 

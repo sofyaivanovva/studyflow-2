@@ -4,8 +4,6 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine
 from sqlalchemy.pool import ConnectionPoolEntry
 
-from backend.config import DATABASE_URL
-
 
 def _enable_foreign_keys(connection: Connection, _: ConnectionPoolEntry) -> None:
     autocommit = getattr(connection, "autocommit", None)
@@ -22,6 +20,3 @@ def create_sqlite_engine(database_url: str) -> Engine:
     engine = create_engine(database_url)
     event.listen(engine, "connect", _enable_foreign_keys)
     return engine
-
-
-engine = create_sqlite_engine(DATABASE_URL)

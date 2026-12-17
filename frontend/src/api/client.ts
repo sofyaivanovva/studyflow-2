@@ -14,7 +14,9 @@ type TaskListRequest = Omit<TaskListQuery, 'course_id'> & {
   course_id?: TaskListQuery['course_id'] | bigint
 }
 
-const baseUrl = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '').replace(/\/api$/, '')
+const apiPrefix = import.meta.env.VITE_API_PREFIX ?? '/api'
+const configuredUrl = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '')
+const baseUrl = configuredUrl.endsWith(apiPrefix) ? configuredUrl.slice(0, -apiPrefix.length) : configuredUrl
 const timeoutMs = 10_000
 const totalCountHeader: keyof TaskListHeaders = 'X-Total-Count'
 const disconnectedMessage = 'Нет связи с сервером.'
@@ -84,7 +86,8 @@ function responseError(status: number, data: unknown): ApiError {
 async function request(path: RequestPath, signal: AbortSignal) {
   const timeout = AbortSignal.timeout(timeoutMs)
   try {
-    const response = await fetch(`${baseUrl}${path}`, { signal: AbortSignal.any([signal, timeout]) })
+    const url = configuredUrl ? `${baseUrl}${apiPrefix}${path.slice('/api'.length)}` : path
+    const response = await fetch(url, { signal: AbortSignal.any([signal, timeout]) })
     if (response.status === 204) return { response, data: undefined }
 
     let data: unknown

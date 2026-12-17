@@ -9,7 +9,7 @@ from backend.models import Task
 from backend.schemas.tasks import TaskQuery, TaskResponse
 from backend.services.tasks import list_tasks as list_task_page
 
-router = APIRouter(prefix="/api")
+router = APIRouter()
 
 
 class HealthResponse(BaseModel):
