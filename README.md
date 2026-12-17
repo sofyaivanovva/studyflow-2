@@ -6,10 +6,10 @@ StudyFlow — учебный трекер дедлайнов. В каркасе 
 
 ## Запуск бэкенда
 
-Нужен Python 3.11 или новее. Команды выполняются из корня репозитория в macOS или Linux.
+Нужен Python 3.11 или новее. Команды выполняются из корня репозитория в macOS или Linux. В примере явно выбран Python 3.11, чтобы системный `python3` не создал окружение на более старой версии.
 
 ```sh
-python3 -m venv .venv
+python3.11 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 cp -n .env.example .env
