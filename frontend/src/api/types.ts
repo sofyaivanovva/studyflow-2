@@ -2,7 +2,8 @@
 
 export interface components {
   schemas: {
-    "HealthResponse": { "status": "ok" }
+    "HealthResponse": { "status": "ok"; "version": string; "uptime_seconds": number; "timestamp": string }
+    "ReadinessResponse": { "status": "ready" }
     "Task": { "id": number; "course_id": number; "due_at": string | null }
     "Error": { "detail": string; "code": string }
   }
@@ -11,8 +12,18 @@ export interface components {
 export interface paths {
   "/api/health": {
     get: {
+      parameters: { "header"?: { "X-Request-ID"?: string } }
       responses: {
-        "200": { "content": { "application/json": components["schemas"]["HealthResponse"] } }
+        "200": { "headers": { "X-Request-ID": string }; "content": { "application/json": components["schemas"]["HealthResponse"] } }
+      }
+    }
+  }
+  "/api/health/ready": {
+    get: {
+      parameters: { "header"?: { "X-Request-ID"?: string } }
+      responses: {
+        "200": { "headers": { "X-Request-ID": string }; "content": { "application/json": components["schemas"]["ReadinessResponse"] } }
+        "503": { "headers": { "X-Request-ID": string }; "content": { "application/json": (components["schemas"]["Error"]) & ({ "code"?: "DATABASE_UNAVAILABLE" }) } }
       }
     }
   }

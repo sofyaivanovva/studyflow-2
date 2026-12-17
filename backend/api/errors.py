@@ -46,7 +46,7 @@ async def http_error(_: Request, exception: HTTPException) -> JSONResponse:
     return response
 
 
-async def internal_error(request: Request, _: Exception) -> JSONResponse:
+def internal_error(request: Request) -> JSONResponse:
     operation_id = getattr(request.scope.get("route"), "operation_id", None)
     detail = "Не удалось загрузить задачи" if operation_id == "list_tasks" else "Внутренняя ошибка"
     return error_response(500, detail, "INTERNAL_ERROR")
@@ -56,4 +56,3 @@ def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, validation_error)
     app.add_exception_handler(CourseNotFoundError, course_not_found)
     app.add_exception_handler(HTTPException, http_error)
-    app.add_exception_handler(Exception, internal_error)

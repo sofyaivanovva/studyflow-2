@@ -43,11 +43,11 @@ def test_configured_prefix_and_cors(monkeypatch: pytest.MonkeyPatch, tmp_path: P
 
     with TestClient(create_app()) as client:
         assert client.get("/api/health").status_code == 404
-        assert client.get("/study/api/health").json() == {"status": "ok"}
+        assert client.get("/study/api/health").json()["status"] == "ok"
         result = client.get("/study/api/tasks", headers={"Origin": "http://localhost:5173"})
         assert result.status_code == 200
         assert result.headers["access-control-allow-origin"] == "http://localhost:5173"
-        assert result.headers["access-control-expose-headers"] == "X-Total-Count"
+        assert result.headers["access-control-expose-headers"] == "X-Total-Count, X-Request-ID"
         assert result.headers["X-Total-Count"] == "0"
         denied = client.get("/study/api/tasks", headers={"Origin": "https://unknown.example"})
         assert "access-control-allow-origin" not in denied.headers

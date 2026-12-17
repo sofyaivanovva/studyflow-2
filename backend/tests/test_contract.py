@@ -1,20 +1,25 @@
 import asyncio
 import json
+import tomllib
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
+from uuid import UUID
 
 import httpx
 import pytest
 from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from sqlalchemy import Engine, insert
 
 from backend.database import create_sqlite_engine
 from backend.main import create_app
 from backend.models import Base, Course, Task
 
-SPEC = json.loads((Path(__file__).resolve().parents[2] / "docs" / "openapi.json").read_text())
+ROOT = Path(__file__).resolve().parents[2]
+SPEC = json.loads((ROOT / "docs" / "openapi.json").read_text())
 HEALTH = SPEC["paths"]["/api/health"]["get"]
+READINESS = SPEC["paths"]["/api/health/ready"]["get"]
 TASKS = SPEC["paths"]["/api/tasks"]["get"]
 
 
@@ -79,8 +84,51 @@ def assert_error(response: httpx.Response, status: int) -> dict[str, str]:
 def test_openapi_contract_health(test_engine: Engine) -> None:
     response = get(create_app(test_engine), "/api/health")
     assert response.status_code == 200
-    assert isinstance(response.json()["status"], str)
-    assert response.json() == HEALTH["responses"]["200"]["content"]["application/json"]["example"]
+    body = response.json()
+    assert set(body) == set(SPEC["components"]["schemas"]["HealthResponse"]["required"])
+    example = HEALTH["responses"]["200"]["content"]["application/json"]["example"]
+    assert body["status"] == example["status"]
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    assert body["version"] == SPEC["info"]["version"] == project["project"]["version"]
+    assert type(body["uptime_seconds"]) is int and body["uptime_seconds"] >= 0
+    assert body["timestamp"].endswith("Z")
+    assert datetime.fromisoformat(body["timestamp"]).tzinfo is UTC
+    assert UUID(response.headers["X-Request-ID"]).version == 4
+
+
+def test_openapi_contract_readiness(test_engine: Engine) -> None:
+    app = create_app(test_engine)
+    response = get(app, "/api/health/ready")
+    assert response.status_code == 200
+    assert (
+        response.json() == READINESS["responses"]["200"]["content"]["application/json"]["example"]
+    )
+    generated = app.openapi()
+    for path in ("/api/health", "/api/health/ready"):
+        for status, response_spec in SPEC["paths"][path]["get"]["responses"].items():
+            expected = response_spec["headers"]["X-Request-ID"]
+            actual = generated["paths"][path]["get"]["responses"][status]["headers"]["X-Request-ID"]
+            assert actual["schema"] == expected["schema"]
+            assert actual["required"] == expected["required"]
+
+
+def test_liveness_stays_up_during_database_failure_and_readiness_recovers(tmp_path: Path) -> None:
+    directory = tmp_path / "missing"
+    engine = create_sqlite_engine(f"sqlite:///{directory / 'contract.sqlite3'}")
+    requested_id = "d72cd942-e22b-40ae-9b26-e7561709c7f7"
+    with TestClient(create_app(engine)) as client:
+        live = client.get("/api/health", headers={"X-Request-ID": requested_id})
+        assert live.status_code == 200
+        assert live.headers["X-Request-ID"] == requested_id
+
+        ready = client.get("/api/health/ready", headers={"X-Request-ID": "invalid"})
+        expected = READINESS["responses"]["503"]["content"]["application/json"]["example"]
+        assert assert_error(ready, 503) == expected
+        assert UUID(ready.headers["X-Request-ID"]).version == 4
+
+        directory.mkdir()
+        assert client.get("/api/health/ready").json() == {"status": "ready"}
+        assert client.get("/api/tasks").json() == []
 
 
 def test_fr005_generated_openapi_matches_query_type_and_error_codes(test_engine: Engine) -> None:

@@ -59,6 +59,11 @@ function isErrorBody(value: unknown): value is ErrorBody {
 
 function isHealthResponse(value: unknown): value is HealthResponse {
   return isRecord(value) && value.status === 'ok'
+    && typeof value.version === 'string'
+    && typeof value.uptime_seconds === 'number'
+    && Number.isSafeInteger(value.uptime_seconds) && value.uptime_seconds >= 0
+    && typeof value.timestamp === 'string' && value.timestamp.endsWith('Z')
+    && Number.isFinite(Date.parse(value.timestamp))
 }
 
 function taskFilterField(status: number, code: string, detail: string): TaskFilterField | undefined {

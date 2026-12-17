@@ -3,7 +3,7 @@
   "info": {
     "title": "StudyFlow API",
     "version": "0.1.0",
-    "description": "Согласованный контракт StudyFlow. Проверка доступности реализована. Список задач описан для последующей реализации."
+    "description": "Список задач, доступность процесса и готовность SQLite. Ответы содержат X-Request-ID."
   },
   "paths": {
     "/api/health": {
@@ -11,14 +11,118 @@
         "operationId": "get_health",
         "x-fr-id": "FR-001",
         "summary": "Проверить доступность API",
-        "description": "Возвращает фиксированный статус работающего процесса API.",
+        "description": "Проверяет доступность процесса API без обращения к SQLite.",
         "responses": {
           "200": {
             "description": "Процесс API отвечает.",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/HealthResponse" },
-                "example": { "status": "ok" }
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                },
+                "example": {
+                  "status": "ok",
+                  "version": "0.1.0",
+                  "uptime_seconds": 120,
+                  "timestamp": "2026-12-17T12:00:00Z"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "required": false,
+            "description": "UUID запроса. Для отсутствующего или некорректного значения создаётся новый.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/health/ready": {
+      "get": {
+        "operationId": "get_readiness",
+        "x-fr-id": "FR-001",
+        "summary": "Проверить готовность API",
+        "description": "Проверяет соединение с SQLite.",
+        "parameters": [
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "required": false,
+            "description": "UUID запроса. Для отсутствующего или некорректного значения создаётся новый.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SQLite доступна.",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                },
+                "example": {
+                  "status": "ready"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Хранилище недоступно.",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "const": "DATABASE_UNAVAILABLE"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "detail": "Хранилище недоступно",
+                  "code": "DATABASE_UNAVAILABLE"
+                }
               }
             }
           }
@@ -143,10 +247,43 @@
     "schemas": {
       "HealthResponse": {
         "type": "object",
-        "required": ["status"],
+        "required": [
+          "status",
+          "version",
+          "uptime_seconds",
+          "timestamp"
+        ],
         "additionalProperties": false,
         "properties": {
-          "status": { "type": "string", "const": "ok" }
+          "status": {
+            "type": "string",
+            "const": "ok"
+          },
+          "version": {
+            "type": "string"
+          },
+          "uptime_seconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          }
+        }
+      },
+      "ReadinessResponse": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ready"
+          }
         }
       },
       "Task": {
