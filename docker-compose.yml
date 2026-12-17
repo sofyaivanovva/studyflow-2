@@ -1,0 +1,31 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: studyflow-api:1.0.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      APP_ENV: production
+      API_PREFIX: /api
+      DATABASE_URL: sqlite:////data/studyflow.db
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY must be set}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - studyflow-data:/data
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  studyflow-data:
