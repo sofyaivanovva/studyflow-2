@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ApiError, listTasks } from '../api/client'
+import { ApiError, listCourses, listTasks, summarizeTasks } from '../api/client'
 import { loadUpcomingDeadlines } from '../api/upcomingDeadlines'
 import { useRequest } from '../api/useRequest'
 import { ErrorState } from '../components/ErrorState'
 import { DeadlineTime } from '../components/DeadlineTime'
 import { PartialLoadingState } from '../components/PartialLoadingState'
+import { CourseForm } from '../components/CourseForm'
+import { StatusSummary } from '../components/StatusSummary'
+import { TaskDeleteDialog } from '../components/TaskDeleteDialog'
 import { TaskFilters } from '../components/TaskFilters'
 import { TaskForm } from '../components/TaskForm'
 import { TaskTable } from '../components/TaskTable'
 import { ValidationErrorState } from '../components/ValidationErrorState'
 import { Button, Card } from '../components/ui'
 import { invalidCourseIdMessage, isValidCourseId } from '../types/courseId'
-import type { TaskFiltersValue, TaskPage } from '../types/tasks'
+import { isTaskStatus } from '../types/tasks'
+import type { Task, TaskFiltersValue, TaskPage } from '../types/tasks'
 
 const defaults: TaskFiltersValue = { courseId: '', limit: 20, offset: 0 }
 
@@ -19,8 +23,10 @@ function readFilters(): TaskFiltersValue {
   const params = new URLSearchParams(window.location.search)
   const limit = Number(params.get('limit'))
   const offset = Number(params.get('offset'))
+  const status = params.get('status')
   return {
     courseId: params.get('course_id') ?? '',
+    status: isTaskStatus(status) ? status : undefined,
     limit: Number.isInteger(limit) && limit >= 1 && limit <= 100 ? limit : defaults.limit,
     offset: Number.isSafeInteger(offset) && offset >= 0 ? offset : defaults.offset,
   }
@@ -30,6 +36,7 @@ function writeFilters(filters: TaskFiltersValue) {
   const url = new URL(window.location.href)
   for (const [name, value] of Object.entries({
     course_id: filters.courseId,
+    status: filters.status ?? '',
     limit: filters.limit === defaults.limit ? '' : String(filters.limit),
     offset: filters.offset === defaults.offset ? '' : String(filters.offset),
   })) {
@@ -50,7 +57,7 @@ async function loadTaskPage(filters: TaskFiltersValue, signal: AbortSignal): Pro
     throw new ApiError(invalidCourseIdMessage, 422, 'VALIDATION_ERROR', 'course_id')
   }
   const courseId = filters.courseId ? BigInt(filters.courseId) : undefined
-  const page = await listTasks({ course_id: courseId, limit: filters.limit, offset: filters.offset }, signal)
+  const page = await listTasks({ course_id: courseId, status: filters.status, limit: filters.limit, offset: filters.offset }, signal)
   return { ...page, filters }
 }
 
@@ -58,7 +65,14 @@ export function TasksPage() {
   const [filters, setFilters] = useState(readFilters)
   const [courseId, setCourseId] = useState(filters.courseId)
   const [invalidCourse, setInvalidCourse] = useState(false)
-  const [draftOpen, setDraftOpen] = useState(false)
+  const [dialog, setDialog] = useState<{ kind: 'new' | 'course' } | { kind: 'edit' | 'delete'; task: Task } | null>(null)
+  const { result: courseResult, retry: retryCourses } = useRequest(listCourses)
+  const courses = courseResult.data ?? []
+  const courseNames = new Map(courses.map((course) => [course.id, course.name]))
+  const validCourse = !filters.courseId || isValidCourseId(filters.courseId)
+  const activeCourse = validCourse && filters.courseId ? BigInt(filters.courseId) : undefined
+  const loadSummary = useCallback((signal: AbortSignal) => summarizeTasks(activeCourse, signal), [activeCourse])
+  const { result: summary, retry: retrySummary } = useRequest(validCourse ? loadSummary : null)
 
   useEffect(() => {
     function restoreFilters() {
@@ -93,7 +107,23 @@ export function TasksPage() {
       setInvalidCourse(true)
       return
     }
-    navigate({ courseId: value, limit, offset: 0 })
+    navigate({ ...filters, courseId: value, limit, offset: 0 })
+  }
+
+  function refreshTasks(deleted = false) {
+    setDialog(null)
+    if (deleted && result.data?.tasks.length === 1 && filters.offset > 0) {
+      navigate({ ...filters, offset: Math.max(0, filters.offset - filters.limit) })
+    } else {
+      retry()
+    }
+    retryDeadlines()
+    retrySummary()
+  }
+
+  function openTask(kind: 'edit' | 'delete', id: Task['id']) {
+    const task = result.data?.tasks.find((item) => item.id === id)
+    if (task) setDialog({ kind, task })
   }
 
   const apiError = result.status === 'error' && result.error instanceof ApiError ? result.error : null
@@ -113,11 +143,16 @@ export function TasksPage() {
     <main className="workspace">
       <div className="page-heading">
         <h1>Учебные задачи</h1>
-        <Button onClick={() => setDraftOpen(true)}>
+        <Button variant="secondary" onClick={() => setDialog({ kind: 'course' })}>Добавить дисциплину</Button>
+        <Button disabled={!courses.length} onClick={() => setDialog({ kind: 'new' })}>
           <span aria-hidden="true">+</span> Создать задачу
         </Button>
       </div>
       <TaskFilters
+        courses={courses}
+        status={filters.status}
+        statusError={apiError?.field === 'status' ? apiError.message : undefined}
+        onStatusChange={(status) => navigate({ ...filters, status, offset: 0 })}
         courseId={courseId}
         limit={filters.limit}
         courseError={courseError}
@@ -128,6 +163,13 @@ export function TasksPage() {
         onReset={() => navigate(defaults)}
       />
 
+      {courseResult.status === 'error' && <ErrorState message="Не удалось загрузить дисциплины." onRetry={retryCourses} />}
+      <section className="panel" aria-labelledby="summary-title">
+        <h2 id="summary-title">Сводка по статусам</h2>
+        {summary.status === 'loading' && <PartialLoadingState>Загружаем сводку…</PartialLoadingState>}
+        {summary.status === 'ready' && <StatusSummary data={summary.data} />}
+        {summary.status === 'error' && <ErrorState message="Не удалось загрузить сводку." onRetry={retrySummary} />}
+      </section>
       <section className="deadlines panel" aria-labelledby="deadlines-title">
         <h2 id="deadlines-title">Ближайшие дедлайны</h2>
         {deadlines.status === 'loading' && (
@@ -161,7 +203,10 @@ export function TasksPage() {
             <TaskTable
               tasks={page?.tasks ?? []}
               total={page?.total}
-              filtered={Boolean(filters.courseId)}
+              filtered={Boolean(filters.courseId || filters.status)}
+              courseNames={courseNames}
+              onEdit={(id) => openTask('edit', id)}
+              onDelete={(id) => openTask('delete', id)}
               loading={result.status === 'loading'}
               error={result.status === 'error' && !requestInvalid ? apiError?.message ?? 'Не удалось загрузить задачи.' : undefined}
               previous={result.status !== 'ready'}
@@ -185,7 +230,18 @@ export function TasksPage() {
           )}
         </Card>
       </section>
-      {draftOpen && <TaskForm initialCourseId={filters.courseId} onClose={() => setDraftOpen(false)} />}
+      {dialog?.kind === 'course' && <CourseForm onClose={() => setDialog(null)}
+        onSaved={() => { setDialog(null); retryCourses() }} />}
+      {(dialog?.kind === 'new' || dialog?.kind === 'edit') && <TaskForm
+        courses={courses}
+        initialCourseId={courses.some((course) => String(course.id) === filters.courseId) ? filters.courseId : ''}
+        initialStatus={filters.status}
+        task={dialog.kind === 'edit' ? dialog.task : undefined}
+        onClose={() => setDialog(null)}
+        onSaved={() => refreshTasks()}
+      />}
+      {dialog?.kind === 'delete' && <TaskDeleteDialog task={dialog.task}
+        onClose={() => setDialog(null)} onDeleted={() => refreshTasks(true)} />}
     </main>
   )
 }
