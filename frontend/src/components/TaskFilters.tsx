@@ -12,10 +12,6 @@ interface TaskFiltersProps {
   onReset: () => void
 }
 
-export function isValidCourseId(value: string) {
-  return /^0*[1-9][0-9]*$/.test(value)
-}
-
 export function TaskFilters({
   courseId, limit, courseError, limitError, formError, onCourseChange, onApply, onReset,
 }: TaskFiltersProps) {

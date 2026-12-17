@@ -6,9 +6,10 @@ import { ErrorState } from '../components/ErrorState'
 import { FilledState } from '../components/FilledState'
 import { LoadingState } from '../components/LoadingState'
 import { PartialLoadingState } from '../components/PartialLoadingState'
-import { TaskFilters, isValidCourseId } from '../components/TaskFilters'
+import { TaskFilters } from '../components/TaskFilters'
 import { TaskForm } from '../components/TaskForm'
-import { formatDeadline } from '../components/TaskTable'
+import { DeadlineTime } from '../components/DeadlineTime'
+import { invalidCourseIdMessage, isValidCourseId } from '../types/courseId'
 import type { TaskFiltersValue, TaskPage } from '../types/tasks'
 
 const defaults: TaskFiltersValue = { courseId: '', limit: 20, offset: 0 }
@@ -49,7 +50,7 @@ function upcomingDeadlines(page: TaskPage | undefined) {
 
 async function loadTaskPage(filters: TaskFiltersValue, signal: AbortSignal): Promise<TaskPage> {
   if (filters.courseId && !isValidCourseId(filters.courseId)) {
-    throw new ApiError('Введите положительное целое число.', 422, 'VALIDATION_ERROR', 'course_id')
+    throw new ApiError(invalidCourseIdMessage, 422, 'VALIDATION_ERROR', 'course_id')
   }
   const courseId = filters.courseId ? BigInt(filters.courseId) : undefined
   const page = await listTasks({ course_id: courseId, limit: filters.limit, offset: filters.offset }, signal)
@@ -107,7 +108,7 @@ export function TasksPage() {
   const apiError = result.status === 'error' && result.error instanceof ApiError ? result.error : null
   const courseRejected = courseId === filters.courseId && apiError?.field === 'course_id'
   const courseError = invalidCourse
-    ? 'Введите положительное целое число.'
+    ? invalidCourseIdMessage
     : courseRejected ? apiError?.message : undefined
   const requestInvalid = apiError?.status === 422 || apiError?.code === 'COURSE_NOT_FOUND'
   const limitError = apiError?.field === 'limit' ? apiError.message : undefined
@@ -146,7 +147,7 @@ export function TasksPage() {
             {deadlines.map((task) => (
               <li key={task.id}>
                 <span className="task-id">#{task.id}</span>
-                {task.due_at && <time dateTime={task.due_at}>{formatDeadline(task.due_at)}</time>}
+                {task.due_at && <DeadlineTime value={task.due_at} />}
               </li>
             ))}
           </ul>

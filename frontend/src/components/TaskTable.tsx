@@ -1,10 +1,5 @@
 import type { Task } from '../types/tasks'
-
-const dateFormatter = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })
-
-export function formatDeadline(value: string) {
-  return dateFormatter.format(new Date(value))
-}
+import { DeadlineTime } from './DeadlineTime'
 
 export function TaskTable({ tasks }: { tasks: Task[] }) {
   return (
@@ -23,7 +18,7 @@ export function TaskTable({ tasks }: { tasks: Task[] }) {
               <th scope="row"><span className="task-id">#{task.id}</span></th>
               <td><span className="course-id">{task.course_id}</span></td>
               <td>{task.due_at
-                ? <time dateTime={task.due_at}>{formatDeadline(task.due_at)}</time>
+                ? <DeadlineTime value={task.due_at} />
                 : <span className="muted">Без срока</span>}
               </td>
             </tr>

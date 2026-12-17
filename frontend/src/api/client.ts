@@ -17,6 +17,7 @@ type TaskListRequest = Omit<TaskListQuery, 'course_id'> & {
 const baseUrl = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '').replace(/\/api$/, '')
 const timeoutMs = 10_000
 const totalCountHeader: keyof TaskListHeaders = 'X-Total-Count'
+const disconnectedMessage = 'Нет связи с сервером.'
 
 type TaskFilterField = keyof TaskListQuery
 
@@ -66,6 +67,20 @@ function taskFilterField(status: number, code: string, detail: string): TaskFilt
   if (field === 'course_id' || field === 'limit' || field === 'offset') return field
 }
 
+function responseError(status: number, data: unknown): ApiError {
+  if (isErrorBody(data)) {
+    const { detail, code } = data
+    return new ApiError(detail, status, code, taskFilterField(status, code, detail))
+  }
+
+  switch (status) {
+    case 404: return new ApiError('Не найдено.', status)
+    case 422: return new ApiError('Проверьте введённые значения.', status)
+    case 502: return new ApiError(disconnectedMessage, status)
+    default: return new ApiError('Сервер не смог выполнить запрос.', status)
+  }
+}
+
 async function request(path: RequestPath, signal: AbortSignal) {
   const timeout = AbortSignal.timeout(timeoutMs)
   try {
@@ -81,18 +96,11 @@ async function request(path: RequestPath, signal: AbortSignal) {
     }
 
     if (response.ok) return { response, data }
-    if (isErrorBody(data)) {
-      throw new ApiError(data.detail, response.status, data.code, taskFilterField(response.status, data.code, data.detail))
-    }
-
-    const fallback = response.status === 404 ? 'Не найдено.'
-      : response.status === 422 ? 'Проверьте введённые значения.'
-      : 'Сервер не смог выполнить запрос.'
-    throw new ApiError(fallback, response.status)
+    throw responseError(response.status, data)
   } catch (error) {
     if (signal.aborted || error instanceof ApiError) throw error
     if (timeout.aborted) throw new ApiError('Сервер не ответил за 10 секунд.', 0)
-    if (error instanceof TypeError) throw new ApiError('Нет связи с сервером.', 0)
+    if (error instanceof TypeError) throw new ApiError(disconnectedMessage, 0)
     throw error
   }
 }

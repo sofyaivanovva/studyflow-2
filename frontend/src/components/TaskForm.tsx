@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { isValidCourseId } from './TaskFilters'
+import { invalidCourseIdMessage, isValidCourseId } from '../types/courseId'
 import { ValidationErrorState } from './ValidationErrorState'
 
 export function TaskForm({ initialCourseId, onClose }: { initialCourseId: string; onClose: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [courseId, setCourseId] = useState(initialCourseId)
   const [checked, setChecked] = useState(false)
-  const error = checked && !isValidCourseId(courseId.trim()) ? 'Введите положительное целое число.' : ''
+  const error = checked && !isValidCourseId(courseId.trim()) ? invalidCourseIdMessage : ''
 
   useEffect(() => {
     const dialog = dialogRef.current
