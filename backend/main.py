@@ -39,7 +39,7 @@ def create_app(database_engine: Engine | None = None, settings: Settings | None 
         app.add_middleware(
             CORSMiddleware,
             allow_origins=[str(origin).rstrip("/") for origin in settings.cors_origins],
-            allow_methods=["GET"],
+            allow_methods=["GET", "POST", "PATCH", "DELETE"],
             allow_headers=[REQUEST_ID_HEADER],
             expose_headers=["X-Total-Count", REQUEST_ID_HEADER],
         )

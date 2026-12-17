@@ -1,76 +1,90 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { invalidCourseIdMessage, isValidCourseId } from '../types/courseId'
+
+import { ApiError, createTask, updateTask } from '../api/client'
+import { useMutation } from '../api/useMutation'
+import { isTaskStatus, statusLabels } from '../types/tasks'
+import type { Course, Task, TaskStatus } from '../types/tasks'
+import { Button, Input, Modal, Select } from './ui'
 import { ValidationErrorState } from './ValidationErrorState'
 
-export function TaskForm({ initialCourseId, onClose }: { initialCourseId: string; onClose: () => void }) {
-  const dialogRef = useRef<HTMLDialogElement>(null)
-  const [courseId, setCourseId] = useState(initialCourseId)
+type TaskFormProps = {
+  courses: readonly Course[]
+  initialCourseId: string
+  initialStatus?: TaskStatus
+  task?: Task
+  onClose: () => void
+  onSaved: (task: Task) => void
+}
+
+function localDeadline(value?: string | null) {
+  if (!value) return ''
+  const date = new Date(value)
+  const localTime = date.getTime() - date.getTimezoneOffset() * 60_000
+  return new Date(localTime).toISOString().slice(0, 16)
+}
+
+export function TaskForm({ courses, initialCourseId, initialStatus, task, onClose, onSaved }: TaskFormProps) {
+  const [courseId, setCourseId] = useState(task ? String(task.course_id) : initialCourseId)
+  const [title, setTitle] = useState(task?.title ?? '')
+  const [status, setStatus] = useState<TaskStatus>(task?.status ?? initialStatus ?? 'todo')
+  const [deadline, setDeadline] = useState(localDeadline(task?.due_at))
   const [checked, setChecked] = useState(false)
-  const error = checked && !isValidCourseId(courseId.trim()) ? invalidCourseIdMessage : ''
+  const { busy, error, clearError, run } = useMutation()
 
-  useEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
+  const normalizedTitle = title.trim()
+  const validTitle = [...normalizedTitle].length >= 1 && [...normalizedTitle].length <= 200
+  const course = courses.find(candidate => String(candidate.id) === courseId)
+  const date = deadline ? new Date(deadline) : null
+  const invalidDate = date !== null && !Number.isFinite(date.getTime())
+  const serverError = error instanceof ApiError ? error : null
+  const fieldError = (name: string) => serverError?.field === name ? serverError.message : undefined
 
-    dialog.showModal()
-    return () => dialog.close()
-  }, [])
-
-  function checkDraft(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setChecked(true)
+    if (!course || !validTitle || invalidDate) return
+    const values = { course_id: course.id, title: normalizedTitle, status }
+    const dueAt = date?.toISOString() ?? null
+    void run(() => task
+      ? updateTask(task.id, { ...values, ...(deadline !== localDeadline(task.due_at) && { due_at: dueAt }) })
+      : createTask({ ...values, due_at: dueAt }), onSaved)
   }
 
-  function closeDraft() {
-    dialogRef.current?.close()
-    onClose()
+  function close() {
+    if (!busy) onClose()
   }
 
   return (
-    <dialog
-      className="task-dialog"
-      ref={dialogRef}
-      aria-labelledby="task-dialog-title"
-      onCancel={(event) => { event.preventDefault(); closeDraft() }}
-    >
-      <div className="dialog-header">
-        <h2 id="task-dialog-title">Создать задачу</h2>
-        <button className="button button--quiet close-button" type="button" aria-label="Закрыть" onClick={closeDraft}>×</button>
-      </div>
-      <form className="draft-form" noValidate onSubmit={checkDraft}>
-        <div className="field">
-          <label htmlFor="draft-course">Дисциплина (ID)</label>
-          <input
-            id="draft-course"
-            autoFocus
-            type="text"
-            inputMode="numeric"
-            value={courseId}
-            onChange={(event) => { setCourseId(event.currentTarget.value); setChecked(false) }}
-            aria-invalid={Boolean(error)}
-            aria-describedby={error ? 'draft-course-error' : undefined}
-          />
-          {error && <ValidationErrorState message={error} id="draft-course-error" />}
-        </div>
-        <div className="field">
-          <label htmlFor="draft-title">Название</label>
-          <input id="draft-title" type="text" />
-        </div>
-        <div className="field">
-          <label htmlFor="draft-deadline">Дедлайн</label>
-          <input id="draft-deadline" type="datetime-local" />
-        </div>
-        <p className="draft-note" id="draft-note">
-          {checked && !error ? 'ID дисциплины заполнен корректно. ' : ''}
-          Сохранение станет доступно после согласования операции создания.
-        </p>
+    <Modal open title={task ? 'Редактировать задачу' : 'Создать задачу'} loading={busy} onClose={close}>
+      <form className="draft-form" noValidate onChange={clearError} onSubmit={submit}>
+        <Input label="Название" required disabled={busy} value={title}
+          error={checked && !validTitle ? 'Введите название от 1 до 200 символов.' : fieldError('title')}
+          onChange={event => setTitle(event.currentTarget.value)} />
+        <Select label="Дисциплина" required disabled={busy} value={courseId}
+          error={checked && !course ? 'Выберите дисциплину.' : fieldError('course_id')}
+          onChange={event => setCourseId(event.currentTarget.value)}>
+          <option value="">Выберите дисциплину</option>
+          {courses.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </Select>
+        <Select label="Статус" disabled={busy} value={status} error={fieldError('status')} onChange={event => {
+          const value = event.currentTarget.value
+          if (isTaskStatus(value)) setStatus(value)
+        }}>
+          {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </Select>
+        <Input label="Дедлайн" type="datetime-local" disabled={busy} value={deadline}
+          hint="Время в часовом поясе устройства"
+          error={checked && invalidDate ? 'Укажите дату и время.' : fieldError('due_at')}
+          onChange={event => setDeadline(event.currentTarget.value)} />
+        {error != null && !serverError?.field && (
+          <ValidationErrorState message={serverError?.message ?? 'Не удалось сохранить задачу.'} />
+        )}
         <div className="dialog-actions">
-          <button className="button button--quiet" type="button" onClick={closeDraft}>Отмена</button>
-          <button className="button button--secondary" type="submit">Проверить поля</button>
-          <button className="button button--primary" type="button" disabled aria-describedby="draft-note">Сохранить</button>
+          <Button variant="secondary" disabled={busy} onClick={close}>Отмена</Button>
+          <Button type="submit" loading={busy}>Сохранить</Button>
         </div>
       </form>
-    </dialog>
+    </Modal>
   )
 }

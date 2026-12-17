@@ -3,7 +3,7 @@
   "info": {
     "title": "StudyFlow API",
     "version": "0.1.0",
-    "description": "Список задач, доступность процесса и готовность SQLite. Ответы содержат X-Request-ID."
+    "description": "Учебные задачи, дисциплины, сводка по статусам, доступность API и готовность SQLite."
   },
   "paths": {
     "/api/health": {
@@ -134,22 +134,44 @@
         "operationId": "list_tasks",
         "x-fr-id": "FR-005",
         "summary": "Получить страницу учебных задач",
-        "description": "Возвращает задачи по всем дисциплинам или по одной, если передан course_id. Сортирует по дедлайну от раннего к позднему, затем по id по возрастанию. Задачи без дедлайна идут в конце по id по возрастанию. offset и limit применяются после сортировки. X-Total-Count содержит число совпадений до пагинации. Для дисциплины без задач ответ содержит пустой массив и X-Total-Count: 0. Пустая страница за пределами выдачи сохраняет исходный счётчик совпадений.",
+        "description": "Возвращает задачи по всем дисциплинам или по одной, если передан course_id. Сортирует по дедлайну от раннего к позднему, затем по id по возрастанию. Задачи без дедлайна идут в конце по id по возрастанию. offset и limit применяются после сортировки. X-Total-Count содержит число совпадений до пагинации. Для дисциплины без задач ответ содержит пустой массив и X-Total-Count: 0. Пустая страница за пределами выдачи сохраняет исходный счётчик совпадений. Фильтры course_id и status применяются совместно.",
         "parameters": [
           {
             "name": "course_id",
             "in": "query",
             "required": false,
             "description": "Положительный целочисленный ID дисциплины. Если параметр опущен, возвращаются задачи по всем дисциплинам. Пустое значение считается некорректным вводом.",
-            "schema": { "type": "integer", "minimum": 1 },
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
             "example": 3
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Статус задачи. Применяется вместе с course_id.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "todo",
+                "in_progress",
+                "done"
+              ]
+            }
           },
           {
             "name": "limit",
             "in": "query",
             "required": false,
             "description": "Максимальное число задач в ответе.",
-            "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 },
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
             "example": 2
           },
           {
@@ -157,7 +179,11 @@
             "in": "query",
             "required": false,
             "description": "Число задач, пропускаемых в отсортированном списке.",
-            "schema": { "type": "integer", "minimum": 0, "default": 0 },
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            },
             "example": 1
           }
         ],
@@ -168,22 +194,46 @@
               "X-Total-Count": {
                 "description": "Число задач после фильтрации, до применения offset и limit.",
                 "required": true,
-                "schema": { "type": "integer", "minimum": 0 },
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                },
                 "examples": {
-                  "filtered": { "value": 7 },
-                  "empty": { "value": 0 }
+                  "filtered": {
+                    "value": 7
+                  },
+                  "empty": {
+                    "value": 0
+                  }
                 }
               }
             },
             "content": {
               "application/json": {
-                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Task" } },
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Task"
+                  }
+                },
                 "examples": {
                   "filtered": {
                     "summary": "Дисциплина 3, первая страница с limit=2. Всего семь совпадений",
                     "value": [
-                      { "id": 2, "course_id": 3, "due_at": "2027-01-10T12:00:00Z" },
-                      { "id": 8, "course_id": 3, "due_at": "2027-01-10T12:00:00Z" }
+                      {
+                        "id": 2,
+                        "course_id": 3,
+                        "due_at": "2027-01-10T12:00:00Z",
+                        "title": "Учебная задача",
+                        "status": "todo"
+                      },
+                      {
+                        "id": 8,
+                        "course_id": 3,
+                        "due_at": "2027-01-10T12:00:00Z",
+                        "title": "Учебная задача",
+                        "status": "todo"
+                      }
                     ]
                   },
                   "empty": {
@@ -200,11 +250,22 @@
               "application/json": {
                 "schema": {
                   "allOf": [
-                    { "$ref": "#/components/schemas/Error" },
-                    { "properties": { "code": { "const": "COURSE_NOT_FOUND" } } }
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "const": "COURSE_NOT_FOUND"
+                        }
+                      }
+                    }
                   ]
                 },
-                "example": { "detail": "Дисциплина не найдена", "code": "COURSE_NOT_FOUND" }
+                "example": {
+                  "detail": "Дисциплина не найдена",
+                  "code": "COURSE_NOT_FOUND"
+                }
               }
             }
           },
@@ -214,8 +275,16 @@
               "application/json": {
                 "schema": {
                   "allOf": [
-                    { "$ref": "#/components/schemas/Error" },
-                    { "properties": { "code": { "const": "VALIDATION_ERROR" } } }
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "const": "VALIDATION_ERROR"
+                        }
+                      }
+                    }
                   ]
                 },
                 "example": {
@@ -231,15 +300,699 @@
               "application/json": {
                 "schema": {
                   "allOf": [
-                    { "$ref": "#/components/schemas/Error" },
-                    { "properties": { "code": { "const": "INTERNAL_ERROR" } } }
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "const": "INTERNAL_ERROR"
+                        }
+                      }
+                    }
                   ]
                 },
-                "example": { "detail": "Не удалось загрузить задачи", "code": "INTERNAL_ERROR" }
+                "example": {
+                  "detail": "Не удалось загрузить задачи",
+                  "code": "INTERNAL_ERROR"
+                }
               }
             }
           }
-        }
+        },
+        "x-fr-ids": [
+          "FR-005",
+          "FR-006"
+        ]
+      },
+      "post": {
+        "summary": "Создать учебную задачу",
+        "description": "FR-002. Сохраняет задачу и возвращает её с присвоенным ID.",
+        "operationId": "create_task",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskCreate"
+              },
+              "example": {
+                "title": "Подготовить доклад",
+                "course_id": 3,
+                "due_at": "2027-01-21T17:30:00+05:00"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                },
+                "example": {
+                  "id": 13,
+                  "course_id": 3,
+                  "title": "Подготовить доклад",
+                  "status": "todo",
+                  "due_at": "2027-01-21T12:30:00Z"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Дисциплина не найдена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "code"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "COURSE_NOT_FOUND"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "detail": "Дисциплина не найдена",
+                  "code": "COURSE_NOT_FOUND"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Некорректные данные запроса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "code"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "VALIDATION_ERROR"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "detail": "title: введите название от 1 до 200 символов",
+                  "code": "VALIDATION_ERROR"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Внутренняя ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "code"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "detail": "Внутренняя ошибка",
+                  "code": "INTERNAL_ERROR"
+                }
+              }
+            }
+          }
+        },
+        "x-fr-id": "FR-002"
+      }
+    },
+    "/api/tasks/summary": {
+      "get": {
+        "summary": "Получить сводку по статусам",
+        "description": "FR-007. Считает задачи по статусам для всех дисциплин или для одной дисциплины. Пагинация и фильтр списка status на сводку не влияют.",
+        "operationId": "summarize_tasks",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskSummary"
+                },
+                "example": {
+                  "todo": 7,
+                  "in_progress": 0,
+                  "done": 0,
+                  "total": 7
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Дисциплина не найдена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "code"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "COURSE_NOT_FOUND"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "detail": "Дисциплина не найдена",
+                  "code": "COURSE_NOT_FOUND"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Некорректные данные запроса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "code"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "VALIDATION_ERROR"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "detail": "course_id должен быть положительным целым числом",
+                  "code": "VALIDATION_ERROR"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Внутренняя ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "code"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "detail": "Внутренняя ошибка",
+                  "code": "INTERNAL_ERROR"
+                }
+              }
+            }
+          }
+        },
+        "x-fr-id": "FR-007"
+      }
+    },
+    "/api/tasks/{task_id}": {
+      "patch": {
+        "summary": "Изменить учебную задачу",
+        "description": "FR-003. Сохраняет переданные поля. Значение null очищает дедлайн.",
+        "operationId": "update_task",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Task Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskPatch"
+              },
+              "example": {
+                "status": "done",
+                "due_at": null
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                },
+                "example": {
+                  "id": 13,
+                  "course_id": 3,
+                  "title": "Подготовить доклад",
+                  "status": "done",
+                  "due_at": null
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Задача или дисциплина не найдена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "code"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "TASK_NOT_FOUND",
+                        "COURSE_NOT_FOUND"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "detail": "Задача не найдена",
+                  "code": "TASK_NOT_FOUND"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Некорректные данные запроса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "code"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "VALIDATION_ERROR"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "detail": "status: выберите допустимый статус",
+                  "code": "VALIDATION_ERROR"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Внутренняя ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "code"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "detail": "Внутренняя ошибка",
+                  "code": "INTERNAL_ERROR"
+                }
+              }
+            }
+          }
+        },
+        "x-fr-id": "FR-003"
+      },
+      "delete": {
+        "summary": "Удалить учебную задачу",
+        "description": "FR-004. Удаляет задачу; успешный ответ без тела.",
+        "operationId": "delete_task",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Задача не найдена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "code"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "TASK_NOT_FOUND"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "detail": "Задача не найдена",
+                  "code": "TASK_NOT_FOUND"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Некорректные данные запроса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "code"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "VALIDATION_ERROR"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "detail": "task_id: укажите положительное целое число",
+                  "code": "VALIDATION_ERROR"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Внутренняя ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "code"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "detail": "Внутренняя ошибка",
+                  "code": "INTERNAL_ERROR"
+                }
+              }
+            }
+          }
+        },
+        "x-fr-id": "FR-004"
+      }
+    },
+    "/api/courses": {
+      "get": {
+        "summary": "Получить дисциплины",
+        "description": "FR-008. Возвращает дисциплины в порядке ID.",
+        "operationId": "list_courses",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CourseResponse"
+                  }
+                },
+                "example": [
+                  {
+                    "id": 3,
+                    "name": "Математика"
+                  }
+                ]
+              }
+            }
+          },
+          "500": {
+            "description": "Внутренняя ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "code"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "detail": "Внутренняя ошибка",
+                  "code": "INTERNAL_ERROR"
+                }
+              }
+            }
+          }
+        },
+        "x-fr-id": "FR-008"
+      },
+      "post": {
+        "summary": "Создать дисциплину",
+        "description": "FR-008. Создаёт дисциплину для назначения учебных задач.",
+        "operationId": "create_course",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourseCreate"
+              },
+              "example": {
+                "name": "Физика"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseResponse"
+                },
+                "example": {
+                  "id": 6,
+                  "name": "Физика"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Некорректные данные запроса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "code"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "VALIDATION_ERROR"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "detail": "name: введите название от 1 до 100 символов",
+                  "code": "VALIDATION_ERROR"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Внутренняя ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "code"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "detail": "Внутренняя ошибка",
+                  "code": "INTERNAL_ERROR"
+                }
+              }
+            }
+          }
+        },
+        "x-fr-id": "FR-008"
       }
     }
   },
@@ -288,27 +1041,195 @@
       },
       "Task": {
         "type": "object",
-        "required": ["id", "course_id", "due_at"],
+        "required": [
+          "id",
+          "course_id",
+          "due_at",
+          "title",
+          "status"
+        ],
         "additionalProperties": false,
         "properties": {
-          "id": { "type": "integer", "format": "int64", "minimum": 1 },
-          "course_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "course_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
           "due_at": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time",
             "pattern": "Z$",
             "description": "Дедлайн в ISO 8601 UTC с суффиксом Z или null, если дедлайна нет."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "todo",
+              "in_progress",
+              "done"
+            ]
           }
         }
       },
       "Error": {
         "type": "object",
-        "required": ["detail", "code"],
+        "required": [
+          "detail",
+          "code"
+        ],
         "additionalProperties": false,
         "properties": {
-          "detail": { "type": "string" },
-          "code": { "type": "string" }
+          "detail": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
         }
+      },
+      "TaskCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "course_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "todo",
+              "in_progress",
+              "done"
+            ],
+            "default": "todo"
+          },
+          "due_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Дата ISO 8601 с часовым поясом (Z или ±HH:MM) либо null.",
+            "default": null
+          }
+        },
+        "required": [
+          "title",
+          "course_id"
+        ]
+      },
+      "TaskPatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "course_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "todo",
+              "in_progress",
+              "done"
+            ]
+          },
+          "due_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Дата ISO 8601 с часовым поясом (Z или ±HH:MM) либо null."
+          }
+        }
+      },
+      "CourseCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "CourseResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "TaskSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "todo": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "in_progress": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "done": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "todo",
+          "in_progress",
+          "done",
+          "total"
+        ]
       }
     }
   }

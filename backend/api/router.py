@@ -3,14 +3,23 @@ from datetime import UTC, datetime
 from time import monotonic
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, Path, Query, Request, Response
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from backend.api.errors import ErrorResponse, error_response
-from backend.models import Task
+from backend.models import Course, Task
 from backend.observability import REQUEST_ID_HEADER
-from backend.schemas.tasks import TaskQuery, TaskResponse
-from backend.services.tasks import list_tasks as list_task_page
+from backend.schemas.tasks import (
+    CourseCreate,
+    CourseResponse,
+    TaskCreate,
+    TaskPatch,
+    TaskQuery,
+    TaskResponse,
+    TaskSummary,
+    TaskSummaryQuery,
+)
+from backend.services import tasks as service
 
 router = APIRouter()
 _REQUEST_ID_HEADERS = {
@@ -88,7 +97,7 @@ def readiness(request: Request) -> ReadinessResponse | Response:
     operation_id="list_tasks",
     summary="Получить страницу учебных задач",
     description=(
-        "[FR-005](/docs#/default/list_tasks). Фильтрует задачи по дисциплине, "
+        "FR-005, FR-006. Фильтрует задачи по дисциплине и статусу, "
         "сортирует по дедлайну и ID, помещает задачи без срока в конец. "
         "X-Total-Count показывает число совпадений до пагинации."
     ),
@@ -116,13 +125,120 @@ def readiness(request: Request) -> ReadinessResponse | Response:
             "description": "Не удалось загрузить задачи",
         },
     },
-    openapi_extra={"x-fr-id": "FR-005"},
+    openapi_extra={"x-fr-id": "FR-005", "x-fr-ids": ["FR-005", "FR-006"]},
 )
 def list_tasks(
     request: Request, response: Response, query: Annotated[TaskQuery, Query()]
 ) -> Sequence[Task]:
-    tasks, total = list_task_page(
-        request.app.state.engine, query.course_id, query.limit, query.offset
+    tasks, total = service.list_tasks(
+        request.app.state.engine, query.course_id, query.limit, query.offset, query.status
     )
     response.headers["X-Total-Count"] = str(total)
     return tasks
+
+
+_VALIDATION = {
+    "model": ErrorResponse[Literal["VALIDATION_ERROR"]],
+    "description": "Некорректные данные запроса",
+}
+_COURSE_NOT_FOUND = {
+    "model": ErrorResponse[Literal["COURSE_NOT_FOUND"]],
+    "description": "Дисциплина не найдена",
+}
+_INTERNAL = {"model": ErrorResponse[Literal["INTERNAL_ERROR"]], "description": "Внутренняя ошибка"}
+TaskId = Annotated[int, Path(ge=1)]
+
+
+@router.post(
+    "/tasks",
+    operation_id="create_task",
+    summary="Создать учебную задачу",
+    description="FR-002. Сохраняет задачу и возвращает её с присвоенным ID.",
+    status_code=201,
+    response_model=TaskResponse,
+    responses={404: _COURSE_NOT_FOUND, 422: _VALIDATION, 500: _INTERNAL},
+    openapi_extra={"x-fr-id": "FR-002"},
+)
+def create_task(request: Request, body: TaskCreate) -> Task:
+    return service.create_task(request.app.state.engine, body)
+
+
+@router.get(
+    "/tasks/summary",
+    operation_id="summarize_tasks",
+    summary="Получить сводку по статусам",
+    description="FR-007. Считает задачи по статусам для всех дисциплин или для одной дисциплины.",
+    responses={404: _COURSE_NOT_FOUND, 422: _VALIDATION, 500: _INTERNAL},
+    openapi_extra={"x-fr-id": "FR-007"},
+)
+def summarize_tasks(request: Request, query: Annotated[TaskSummaryQuery, Query()]) -> TaskSummary:
+    return service.summarize_tasks(request.app.state.engine, query.course_id)
+
+
+@router.patch(
+    "/tasks/{task_id}",
+    operation_id="update_task",
+    summary="Изменить учебную задачу",
+    description="FR-003. Сохраняет переданные поля. Значение null очищает дедлайн.",
+    response_model=TaskResponse,
+    responses={
+        404: {
+            "model": ErrorResponse[Literal["TASK_NOT_FOUND", "COURSE_NOT_FOUND"]],
+            "description": "Задача или дисциплина не найдена",
+        },
+        422: _VALIDATION,
+        500: _INTERNAL,
+    },
+    openapi_extra={"x-fr-id": "FR-003"},
+)
+def update_task(request: Request, task_id: TaskId, body: TaskPatch) -> Task:
+    return service.update_task(request.app.state.engine, task_id, body)
+
+
+@router.delete(
+    "/tasks/{task_id}",
+    operation_id="delete_task",
+    summary="Удалить учебную задачу",
+    description="FR-004. Удаляет задачу; успешный ответ без тела.",
+    status_code=204,
+    response_class=Response,
+    responses={
+        404: {
+            "model": ErrorResponse[Literal["TASK_NOT_FOUND"]],
+            "description": "Задача не найдена",
+        },
+        422: _VALIDATION,
+        500: _INTERNAL,
+    },
+    openapi_extra={"x-fr-id": "FR-004"},
+)
+def delete_task(request: Request, task_id: TaskId) -> Response:
+    service.delete_task(request.app.state.engine, task_id)
+    return Response(status_code=204)
+
+
+@router.get(
+    "/courses",
+    operation_id="list_courses",
+    summary="Получить дисциплины",
+    description="FR-008. Возвращает дисциплины в порядке ID.",
+    response_model=list[CourseResponse],
+    responses={500: _INTERNAL},
+    openapi_extra={"x-fr-id": "FR-008"},
+)
+def list_courses(request: Request) -> Sequence[Course]:
+    return service.list_courses(request.app.state.engine)
+
+
+@router.post(
+    "/courses",
+    operation_id="create_course",
+    summary="Создать дисциплину",
+    description="FR-008. Создаёт дисциплину для назначения учебных задач.",
+    status_code=201,
+    response_model=CourseResponse,
+    responses={422: _VALIDATION, 500: _INTERNAL},
+    openapi_extra={"x-fr-id": "FR-008"},
+)
+def create_course(request: Request, body: CourseCreate) -> Course:
+    return service.create_course(request.app.state.engine, body)

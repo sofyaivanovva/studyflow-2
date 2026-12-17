@@ -1,19 +1,25 @@
 import type { FormEvent } from 'react'
+import { isTaskStatus, statusLabels } from '../types/tasks'
+import type { Course, TaskFiltersValue } from '../types/tasks'
 import { ValidationErrorState } from './ValidationErrorState'
+import { Button, Input, Select } from './ui'
 
-interface TaskFiltersProps {
-  courseId: string
-  limit: number
+type TaskFiltersProps = Pick<TaskFiltersValue, 'courseId' | 'limit'> & {
+  courses: readonly Course[]
+  status?: TaskFiltersValue['status']
+  statusError?: string
+  onStatusChange: (value: TaskFiltersValue['status']) => void
   courseError?: string
   limitError?: string
   formError?: string
   onCourseChange: (value: string) => void
-  onApply: (limit: number) => void
+  onApply: (limit: TaskFiltersValue['limit']) => void
   onReset: () => void
 }
 
 export function TaskFilters({
-  courseId, limit, courseError, limitError, formError, onCourseChange, onApply, onReset,
+  courseId, limit, courses, status, statusError, onStatusChange,
+  courseError, limitError, formError, onCourseChange, onApply, onReset,
 }: TaskFiltersProps) {
   const limits = Array.from(new Set([10, 20, 50, 100, limit])).sort((first, second) => first - second)
 
@@ -24,38 +30,41 @@ export function TaskFilters({
 
   return (
     <form className="filters" aria-label="Фильтры задач" onSubmit={submit} noValidate>
-      <div className="field filter-course">
-        <label htmlFor="course-filter">Дисциплина (ID)</label>
-        <input
-          id="course-filter"
-          inputMode="numeric"
-          type="text"
-          placeholder="Все дисциплины"
-          value={courseId}
-          onChange={(event) => onCourseChange(event.currentTarget.value)}
-          aria-invalid={Boolean(courseError)}
-          aria-describedby={courseError ? 'course-filter-error' : undefined}
-        />
-        {courseError && <ValidationErrorState id="course-filter-error" message={courseError} />}
-      </div>
-      <div className="field filter-limit">
-        <label htmlFor="page-limit">На странице</label>
-        <select
-          id="page-limit"
-          value={limit}
-          onChange={(event) => onApply(Number(event.currentTarget.value))}
-          aria-invalid={Boolean(limitError)}
-          aria-describedby={limitError ? 'page-limit-error' : undefined}
-        >
-          {limits.map((size) => <option key={size} value={size}>{size}</option>)}
-        </select>
-        {limitError && <ValidationErrorState id="page-limit-error" message={limitError} />}
+      <Input
+        id="course-filter"
+        label="Дисциплина (ID)"
+        inputMode="numeric"
+        list="course-filter-options"
+        placeholder="Все дисциплины"
+        value={courseId}
+        error={courseError}
+        onChange={(event) => onCourseChange(event.currentTarget.value)}
+      />
+      <datalist id="course-filter-options">
+        {courses.map(course => <option key={course.id} value={course.id}>{course.name}</option>)}
+      </datalist>
+      <Select label="Статус" id="status-filter" value={status ?? ''} error={statusError}
+        onChange={event => {
+          const value = event.currentTarget.value
+          onStatusChange(isTaskStatus(value) ? value : undefined)
+        }}>
+        <option value="">Все статусы</option>
+        {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </Select>
+      <Select
+        id="page-limit"
+        label="На странице"
+        value={limit}
+        error={limitError}
+        onChange={(event) => onApply(Number(event.currentTarget.value))}
+      >
+        {limits.map((size) => <option key={size} value={size}>{size}</option>)}
+      </Select>
+      <div className="filter-actions">
+        <Button type="submit">Применить</Button>
+        <Button variant="secondary" onClick={onReset}>Сбросить</Button>
       </div>
       {formError && <div className="filter-form-error"><ValidationErrorState message={formError} /></div>}
-      <div className="filter-actions">
-        <button className="button button--secondary" type="submit">Применить</button>
-        <button className="button button--quiet" type="button" onClick={onReset}>Сбросить</button>
-      </div>
     </form>
   )
 }

@@ -1,7 +1,9 @@
+import { Button } from './ui'
+
 interface EmptyStateProps {
   filtered: boolean
   hasResults: boolean
-  onReset: () => void
+  onReset?: () => void
 }
 
 export function EmptyState({ filtered, hasResults, onReset }: EmptyStateProps) {
@@ -12,7 +14,7 @@ export function EmptyState({ filtered, hasResults, onReset }: EmptyStateProps) {
   return (
     <div className="empty-state" data-state="empty" role="status">
       <p>{filtered ? 'Нет задач по выбранной дисциплине.' : 'Задач пока нет.'}</p>
-      {filtered && <button className="button button--quiet" onClick={onReset}>Сбросить фильтр</button>}
+      {filtered && onReset && <Button variant="secondary" size="sm" onClick={onReset}>Сбросить фильтр</Button>}
     </div>
   )
 }

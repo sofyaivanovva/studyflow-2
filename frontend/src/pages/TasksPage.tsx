@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ApiError, listTasks } from '../api/client'
+import { loadUpcomingDeadlines } from '../api/upcomingDeadlines'
 import { useRequest } from '../api/useRequest'
-import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
-import { FilledState } from '../components/FilledState'
-import { LoadingState } from '../components/LoadingState'
+import { DeadlineTime } from '../components/DeadlineTime'
 import { PartialLoadingState } from '../components/PartialLoadingState'
 import { TaskFilters } from '../components/TaskFilters'
 import { TaskForm } from '../components/TaskForm'
-import { DeadlineTime } from '../components/DeadlineTime'
+import { TaskTable } from '../components/TaskTable'
+import { ValidationErrorState } from '../components/ValidationErrorState'
+import { Button, Card } from '../components/ui'
 import { invalidCourseIdMessage, isValidCourseId } from '../types/courseId'
 import type { TaskFiltersValue, TaskPage } from '../types/tasks'
 
@@ -44,10 +45,6 @@ function visibleRange(page: TaskPage) {
   return page.tasks.length ? `${first}–${last} из ${page.total}` : `0 из ${page.total}`
 }
 
-function upcomingDeadlines(page: TaskPage | undefined) {
-  return page?.tasks.filter((task) => task.due_at !== null).slice(0, 3) ?? []
-}
-
 async function loadTaskPage(filters: TaskFiltersValue, signal: AbortSignal): Promise<TaskPage> {
   if (filters.courseId && !isValidCourseId(filters.courseId)) {
     throw new ApiError(invalidCourseIdMessage, 422, 'VALIDATION_ERROR', 'course_id')
@@ -62,7 +59,6 @@ export function TasksPage() {
   const [courseId, setCourseId] = useState(filters.courseId)
   const [invalidCourse, setInvalidCourse] = useState(false)
   const [draftOpen, setDraftOpen] = useState(false)
-  const openDraftButton = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     function restoreFilters() {
@@ -77,12 +73,12 @@ export function TasksPage() {
 
   const loadTasks = useCallback((signal: AbortSignal) => loadTaskPage(filters, signal), [filters])
   const { result, retry } = useRequest(loadTasks)
-  const secondaryLoader = useCallback((signal: AbortSignal) => loadTaskPage({
-    courseId: filters.courseId, limit: filters.limit, offset: 0,
-  }, signal), [filters.courseId, filters.limit])
-  const secondary = useRequest(filters.offset > 0 ? secondaryLoader : null)
-  const firstPage = filters.offset > 0 ? secondary.result : result
-  const deadlines = upcomingDeadlines(firstPage.status === 'ready' ? firstPage.data : undefined)
+  const loadDeadlines = useCallback((signal: AbortSignal) => loadUpcomingDeadlines(
+    filters.courseId ? BigInt(filters.courseId) : undefined, signal,
+  ), [filters.courseId])
+  const { result: deadlines, retry: retryDeadlines } = useRequest(
+    !filters.courseId || isValidCourseId(filters.courseId) ? loadDeadlines : null,
+  )
 
   function navigate(next: TaskFiltersValue) {
     writeFilters(next)
@@ -100,11 +96,6 @@ export function TasksPage() {
     navigate({ courseId: value, limit, offset: 0 })
   }
 
-  function closeDraft() {
-    setDraftOpen(false)
-    openDraftButton.current?.focus()
-  }
-
   const apiError = result.status === 'error' && result.error instanceof ApiError ? result.error : null
   const courseRejected = courseId === filters.courseId && apiError?.field === 'course_id'
   const courseError = invalidCourse
@@ -112,8 +103,8 @@ export function TasksPage() {
     : courseRejected ? apiError?.message : undefined
   const requestInvalid = apiError?.status === 422 || apiError?.code === 'COURSE_NOT_FOUND'
   const limitError = apiError?.field === 'limit' ? apiError.message : undefined
-  const formError = requestInvalid && apiError?.field !== 'course_id' && !limitError
-    ? apiError?.message : undefined
+  const offsetError = apiError?.field === 'offset' ? apiError.message : undefined
+  const formError = requestInvalid && !apiError?.field ? apiError?.message : undefined
   const page = result.data
   const canGoBack = filters.offset > 0 && result.status === 'ready'
   const canGoForward = result.status === 'ready' && filters.offset + filters.limit < result.data.total
@@ -122,9 +113,9 @@ export function TasksPage() {
     <main className="workspace">
       <div className="page-heading">
         <h1>Учебные задачи</h1>
-        <button className="button button--primary" ref={openDraftButton} onClick={() => setDraftOpen(true)}>
+        <Button onClick={() => setDraftOpen(true)}>
           <span aria-hidden="true">+</span> Создать задачу
-        </button>
+        </Button>
       </div>
       <TaskFilters
         courseId={courseId}
@@ -138,56 +129,63 @@ export function TasksPage() {
       />
 
       <section className="deadlines panel" aria-labelledby="deadlines-title">
-        <h2 id="deadlines-title">Сроки первой страницы</h2>
-        {firstPage.status === 'loading' && (
+        <h2 id="deadlines-title">Ближайшие дедлайны</h2>
+        {deadlines.status === 'loading' && (
           <PartialLoadingState>Загружаем сроки…</PartialLoadingState>
         )}
-        {firstPage.status === 'ready' && (deadlines.length ? (
+        {deadlines.status === 'ready' && (deadlines.data.length ? (
           <ul className="deadline-list">
-            {deadlines.map((task) => (
+            {deadlines.data.map((task) => (
               <li key={task.id}>
                 <span className="task-id">#{task.id}</span>
                 {task.due_at && <DeadlineTime value={task.due_at} />}
               </li>
             ))}
           </ul>
-        ) : <p className="muted">Назначенных сроков нет.</p>)}
-        {firstPage.status === 'error' && (
-          filters.offset > 0
-            ? <ErrorState message={firstPage.error instanceof ApiError ? firstPage.error.message : 'Не удалось загрузить сроки.'} onRetry={secondary.retry} />
-            : <p className="muted">Сроки появятся после загрузки списка.</p>
+        ) : <p className="muted">Предстоящих дедлайнов нет.</p>)}
+        {deadlines.status === 'error' && (
+          <ErrorState
+            message={deadlines.error instanceof ApiError ? deadlines.error.message : 'Не удалось загрузить сроки.'}
+            onRetry={retryDeadlines}
+          />
         )}
       </section>
 
-      <section className="tasks-panel panel" aria-labelledby="tasks-title">
-        <div className="panel-heading">
-          <h2 id="tasks-title">Список задач</h2>
-          {page && <span className="result-count">Всего: {page.total}</span>}
-        </div>
-        {result.status === 'loading' && (page?.tasks.length
-          ? <PartialLoadingState>Обновляем список…</PartialLoadingState>
-          : <LoadingState />)}
-        {result.status === 'error' && !requestInvalid && (
-          <ErrorState message={apiError?.message ?? 'Не удалось загрузить задачи.'} onRetry={retry} />
-        )}
-        {page && (page.tasks.length > 0
-          ? <FilledState tasks={page.tasks} previous={result.status !== 'ready'} />
-          : result.status === 'ready' && <EmptyState filtered={Boolean(filters.courseId)} hasResults={page.total > 0} onReset={() => navigate(defaults)} />)}
-        {page && (
-          <nav className="pagination" aria-label="Страницы задач">
-            <button className="button button--secondary" disabled={!canGoBack}
-              onClick={() => navigate({ ...filters, offset: Math.max(0, filters.offset - filters.limit) })}>
-              Назад
-            </button>
-            <span aria-live="polite">{visibleRange(page)}</span>
-            <button className="button button--secondary" disabled={!canGoForward}
-              onClick={() => navigate({ ...filters, offset: filters.offset + filters.limit })}>
-              Далее
-            </button>
-          </nav>
-        )}
+      <section aria-labelledby="tasks-title">
+        <Card className="tasks-panel">
+          <div className="panel-heading">
+            <h2 id="tasks-title">Список задач</h2>
+            {page && <span className="result-count">Всего: {page.total}</span>}
+          </div>
+          {(!requestInvalid || Boolean(page?.tasks.length)) && (
+            <TaskTable
+              tasks={page?.tasks ?? []}
+              total={page?.total}
+              filtered={Boolean(filters.courseId)}
+              loading={result.status === 'loading'}
+              error={result.status === 'error' && !requestInvalid ? apiError?.message ?? 'Не удалось загрузить задачи.' : undefined}
+              previous={result.status !== 'ready'}
+              onRetry={retry}
+              onReset={() => navigate(defaults)}
+            />
+          )}
+          {offsetError && <ValidationErrorState id="task-offset-error" message={offsetError} />}
+          {page && (
+            <nav className="pagination" aria-label="Страницы задач" aria-describedby={offsetError ? 'task-offset-error' : undefined}>
+              <Button variant="secondary" disabled={!canGoBack}
+                onClick={() => navigate({ ...filters, offset: Math.max(0, filters.offset - filters.limit) })}>
+                Назад
+              </Button>
+              <span aria-live="polite">{visibleRange(page)}</span>
+              <Button variant="secondary" disabled={!canGoForward}
+                onClick={() => navigate({ ...filters, offset: filters.offset + filters.limit })}>
+                Далее
+              </Button>
+            </nav>
+          )}
+        </Card>
       </section>
-      {draftOpen && <TaskForm initialCourseId={filters.courseId} onClose={closeDraft} />}
+      {draftOpen && <TaskForm initialCourseId={filters.courseId} onClose={() => setDraftOpen(false)} />}
     </main>
   )
 }

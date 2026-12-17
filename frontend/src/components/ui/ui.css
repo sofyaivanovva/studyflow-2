@@ -1,0 +1,229 @@
+@import '../../styles/tokens.css';
+
+.sf-ui-button,
+.sf-ui-control {
+  box-sizing: border-box;
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-md);
+  font-family: var(--font-family-sans);
+  line-height: var(--line-height-body);
+}
+
+.sf-ui-button:focus-visible,
+.sf-ui-control:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-offset);
+}
+
+.sf-ui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control-min-height);
+  padding: var(--space-2) var(--space-4);
+  border-color: transparent;
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.sf-ui-button--sm {
+  min-height: var(--control-min-height-sm);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-xs);
+}
+
+.sf-ui-button--primary:hover:not(:disabled) { background: var(--color-primary-hover); }
+.sf-ui-button--primary:active:not(:disabled) { background: var(--color-primary-active); }
+
+.sf-ui-button--secondary {
+  border-color: var(--color-control-border);
+  color: var(--color-primary);
+  background: var(--color-surface);
+}
+
+.sf-ui-button--secondary:hover:not(:disabled) { background: var(--color-primary-soft); }
+.sf-ui-button--secondary:active:not(:disabled) { background: var(--color-primary-soft-active); }
+
+.sf-ui-button--danger {
+  color: var(--color-on-danger);
+  background: var(--color-danger);
+}
+
+.sf-ui-button--danger:hover:not(:disabled) { background: var(--color-danger-hover); }
+.sf-ui-button--danger:active:not(:disabled) { background: var(--color-danger-active); }
+
+.sf-ui-field {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--color-text);
+  font: var(--font-size-sm) / var(--line-height-body) var(--font-family-sans);
+}
+
+.sf-ui-field__label { font-weight: var(--font-weight-semibold); }
+.sf-ui-field__hint { color: var(--color-text-secondary); }
+.sf-ui-field__required,
+.sf-ui-field__error { color: var(--color-danger); }
+
+.sf-ui-field__hint,
+.sf-ui-field__error {
+  margin: 0;
+  font-size: var(--font-size-xs);
+}
+
+.sf-ui-control {
+  width: 100%;
+  min-height: var(--control-min-height);
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text);
+  background: var(--color-surface);
+  font-size: var(--font-size-base);
+}
+
+.sf-ui-control::placeholder {
+  color: var(--color-text-secondary);
+  opacity: 1;
+}
+
+.sf-ui-control:hover:not(:disabled) { border-color: var(--color-primary); }
+.sf-ui-control[aria-invalid='true']:not(:disabled) { border-color: var(--color-danger); }
+
+.sf-ui-button:disabled,
+.sf-ui-control:disabled {
+  border-color: var(--color-border);
+  color: var(--color-disabled-text);
+  background: var(--color-disabled-surface);
+  cursor: default;
+  opacity: 1;
+}
+
+.sf-ui-control:disabled::placeholder { color: var(--color-disabled-text); }
+
+.sf-ui-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  color: var(--color-text);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.sf-ui-card__header,
+.sf-ui-card__body,
+.sf-ui-card__footer { padding: var(--space-4); }
+.sf-ui-card__header { border-bottom: 1px solid var(--color-border); }
+.sf-ui-card__footer { border-top: 1px solid var(--color-border); }
+
+.sf-ui-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
+  color: var(--color-text-secondary);
+  background: var(--color-surface-tint);
+  font: var(--font-weight-semibold) var(--font-size-xs) / var(--line-height-heading) var(--font-family-sans);
+}
+
+.sf-ui-badge--success { color: var(--color-success); background: var(--color-success-surface); }
+.sf-ui-badge--warning { color: var(--color-warning); background: var(--color-warning-surface); }
+.sf-ui-badge--danger { color: var(--color-danger); background: var(--color-danger-surface); }
+
+.sf-ui-spinner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--color-primary);
+}
+
+.sf-ui-button .sf-ui-spinner { color: inherit; }
+.sf-ui-spinner--sm { --spinner-size: var(--space-3); }
+.sf-ui-spinner--md { --spinner-size: var(--space-4); }
+.sf-ui-spinner--lg { --spinner-size: var(--space-6); }
+
+.sf-ui-spinner__ring {
+  box-sizing: border-box;
+  width: var(--spinner-size);
+  height: var(--spinner-size);
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--radius-pill);
+  animation: sf-ui-spin 0.8s linear infinite;
+}
+
+@keyframes sf-ui-spin {
+  to { transform: rotate(1turn); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-ui-spinner__ring { animation: none; }
+}
+
+.sf-ui-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.sf-ui-modal {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: var(--space-4);
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+}
+
+.sf-ui-modal[open] {
+  display: grid;
+  place-items: center;
+}
+
+.sf-ui-modal::backdrop { background: var(--color-backdrop); }
+
+.sf-ui-modal__panel {
+  box-sizing: border-box;
+  width: min(100%, 30rem);
+  max-height: 100%;
+  overflow: auto;
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.sf-ui-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.sf-ui-modal__header h2 {
+  margin: 0;
+  font: var(--font-weight-bold) var(--font-size-xl) / var(--line-height-heading) var(--font-family-sans);
+}
+
+.sf-ui-modal__body { margin-top: var(--space-4); }
+
+.sf-ui-modal__footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
